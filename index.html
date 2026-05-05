@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="eu">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kalitate-kontrola: eskuz eta automatikoa</title>
+<style>
+:root{
+  --blue:#2563eb; --green:#16a34a; --red:#dc2626; --darkred:#7f1d1d; --orange:#f97316; --entryblue:#2563eb;
+  --purple:#7c3aed; --dark:#0f172a; --slate:#64748b;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;
+  font-family:Arial, Helvetica, sans-serif;
+  background:linear-gradient(135deg,#dbeafe,#f8fafc,#ffedd5);
+  color:#1e293b;
+}
+.wrap{max-width:1360px;margin:auto;padding:24px}
+.hero,.card{
+  background:rgba(255,255,255,.96);
+  border-radius:24px;
+  padding:24px;
+  box-shadow:0 14px 34px rgba(15,23,42,.14);
+  margin-bottom:22px;
+}
+.hero{border-left:12px solid var(--blue)}
+h1{margin:0 0 10px;color:#1d4ed8;font-size:36px}
+h2{margin:0 0 14px;color:#1d4ed8}
+p,li{line-height:1.55}
+.tags span{
+  display:inline-block;background:#dbeafe;color:#1e40af;border-radius:999px;
+  padding:7px 12px;font-weight:bold;margin:5px 5px 0 0;
+}
+.layout{display:grid;grid-template-columns:1.2fr .8fr;gap:22px}
+.factory{
+  height:760px;
+  border-radius:28px;
+  background:
+    radial-gradient(circle at 12% 10%,#fff7ad 0 35px,transparent 38px),
+    linear-gradient(#dff7ff 0 30%,#e2e8f0 30% 100%);
+  border:4px solid white;
+  position:relative;
+  overflow:hidden;
+}
+.status{
+  position:absolute;left:30px;right:30px;top:18px;background:white;border-radius:18px;
+  padding:13px;text-align:center;font-size:20px;font-weight:bold;color:#075985;
+  box-shadow:0 8px 22px rgba(0,0,0,.16);z-index:20;
+}
+.zone{
+  position:absolute;border-radius:22px;border:4px solid #334155;background:#f8fafc;
+  box-shadow:0 12px 25px rgba(15,23,42,.2);text-align:center;padding:12px;font-weight:bold;
+}
+.zoneTitle{font-size:18px;color:#0f172a;margin-bottom:6px}
+.zoneSmall{font-size:13px;color:#475569}
+.entry{left:50%;top:92px;transform:translateX(-50%);width:270px;height:108px;background:#fef9c3;border-color:#facc15}
+.control{left:50%;top:245px;transform:translateX(-50%);width:290px;height:138px;background:#dbeafe;border-color:#1d4ed8}
+.workshop{right:90px;top:425px;width:225px;height:120px;background:#ffedd5;border-color:#f97316}
+.discard{left:55px;bottom:45px;width:230px;height:120px;background:#fee2e2;border-color:#dc2626}
+.storage{right:55px;bottom:45px;width:230px;height:120px;background:#dcfce7;border-color:#16a34a}
+.counter{display:inline-block;min-width:32px;padding:5px 8px;border-radius:10px;background:white;color:#0f172a;margin-top:8px}
+.lamp{width:30px;height:30px;border-radius:50%;background:#94a3b8;border:4px solid #1e293b;margin:7px auto 0}
+.lamp.on{background:#22c55e;box-shadow:0 0 22px #22c55e}
+.path{position:absolute;background:#64748b;border-radius:999px;opacity:.32}
+.path.down1{left:50%;top:200px;width:10px;height:45px;transform:translateX(-50%)}
+.path.down2{left:50%;top:383px;width:10px;height:290px;transform:translateX(-50%)}
+.path.toWorkshop{left:50%;top:465px;width:315px;height:10px}
+.path.workshopDown{right:202px;top:545px;width:10px;height:130px}
+.path.toDiscard{left:170px;bottom:170px;width:575px;height:10px}
+.arrow{position:absolute;font-size:26px;font-weight:bold;color:#334155;opacity:.55}
+.a1{left:50%;top:208px;transform:translateX(-50%)}
+.a2{left:50%;top:396px;transform:translateX(-50%)}
+.a3{left:64%;top:435px}
+.a4{right:199px;top:595px}
+.a5{left:475px;bottom:165px}
+.piece{
+  position:absolute;width:78px;height:78px;border-radius:18px;color:white;font-weight:bold;
+  display:flex;align-items:center;justify-content:center;text-align:center;z-index:15;
+  box-shadow:0 12px 24px rgba(0,0,0,.3);transition:all .75s ease;
+  left:50%;top:115px;transform:translateX(-50%);
+}
+.piece.initial{background:var(--entryblue)}
+.piece.valid{background:var(--green)}
+.piece.bad{background:var(--red)}
+.piece.unrepairable{background:var(--darkred)}
+.piece.hidden{opacity:0;transform:translateX(-50%) scale(.7)}
+.pos-entry{left:50%;top:115px;transform:translateX(-50%)}
+.pos-control{left:50%;top:282px;transform:translateX(-50%)}
+.pos-workshop{left:calc(100% - 202px);top:448px;transform:translateX(-50%)}
+.pos-storage{left:calc(100% - 170px);top:650px;transform:translateX(-50%)}
+.pos-discard{left:170px;top:650px;transform:translateX(-50%)}
+.modeBox{
+  display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin:6px 0 18px;
+}
+.modeBox button{font-size:17px;padding:14px 26px}
+.controls{text-align:center;margin-top:16px}
+button{
+  border:0;border-radius:14px;padding:12px 15px;color:white;background:#2563eb;
+  font-weight:bold;margin:5px;cursor:pointer;
+}
+button:hover{filter:brightness(1.08);transform:translateY(-1px)}
+button:disabled{background:#94a3b8;cursor:not-allowed;transform:none;filter:none}
+.green{background:#16a34a}.red{background:#dc2626}.orange{background:#f97316}.purple{background:#7c3aed}.gray{background:#64748b}
+.log{
+  background:#020617;color:#bbf7d0;border-radius:18px;padding:18px;min-height:260px;
+  font-family:"Courier New",monospace;white-space:pre-wrap;line-height:1.5;
+}
+.legend{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:12px}
+.legendBox{border-radius:15px;padding:12px;font-weight:bold}
+.validBox{background:#dcfce7;color:#166534}.badBox{background:#fee2e2;color:#991b1b}.darkBox{background:#fecaca;color:#7f1d1d}
+.algorithm{
+  background:#f8fafc;border-left:8px solid #2563eb;border-radius:16px;padding:16px;
+  font-family:"Courier New",monospace;white-space:pre-wrap;line-height:1.45;
+}
+@media(max-width:1000px){.layout{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<section class="hero">
+  <h1>Kalitate-kontrolaren simulazio dinamikoa</h1>
+  <p>
+    Aukeratu <strong>eskuzko modua</strong> edo <strong>modu automatikoa</strong>. Pieza guztiak <strong>urdin</strong> sartzen dira goitik eta
+    <strong>kalitate-kontrolera</strong> jaisten da. Kalitate-kontrolean pieza <strong>berde</strong> bihurtzen bada, zuzenean
+    <strong>biltegira</strong> doa. Kalitate-kontrolean pieza <strong>gorri</strong> bihurtzen bada, <strong>tailerrera</strong> doa.
+    Tailerrean konpontzen bada, <strong>urdin</strong> bihurtzen da, berriro kalitate-kontrolera igotzen da eta han berriro sailkatzen da; konpontzen ez bada,
+    <strong>EZIN</strong> bihurtzen da eta <strong>baztertzegunera</strong> doa.
+  </p>
+  <div class="tags">
+    <span>Eskuzkoa</span><span>Automatikoa</span><span>Kalitate-kontrola</span><span>Tailerra</span><span>Baztertzegunea</span><span>Biltegia</span>
+  </div>
+</section>
+
+<div class="layout">
+<main>
+<section class="card">
+<h2>1. Fabrikako simulazioa</h2>
+
+<div class="modeBox">
+  <button class="purple" onclick="setMode('manual')">Eskuzkoa</button>
+  <button class="green" onclick="setMode('auto')">Automatikoa</button>
+</div>
+
+<div class="factory">
+  <div id="status" class="status">Aukeratu modua: eskuzkoa edo automatikoa.</div>
+
+  <div class="zone entry">
+    <div class="zoneTitle">SARRERA</div>
+    <div class="zoneSmall">Pieza goitik sartzen da</div>
+  </div>
+
+  <div class="path down1"></div><div class="arrow a1">↓</div>
+
+  <div class="zone control">
+    <div class="zoneTitle">KALITATE-KONTROLA</div>
+    <div class="zoneSmall">Pieza aztertzen da</div>
+    <div id="controlLamp" class="lamp"></div>
+  </div>
+
+  <div class="path down2"></div><div class="arrow a2">↓</div>
+  <div class="path toWorkshop"></div><div class="arrow a3">→</div>
+  <div class="path workshopDown"></div><div class="arrow a4">↓</div>
+  <div class="path toDiscard"></div><div class="arrow a5">←</div>
+
+  <div class="zone workshop">
+    <div class="zoneTitle">TAILERRA</div>
+    <div class="zoneSmall">Akastunak konpontzen saiatzen dira</div>
+    <div>Konponduak: <span id="repairCount" class="counter">0</span></div>
+  </div>
+
+  <div class="zone discard">
+    <div class="zoneTitle">BAZTERTZEGUNEA</div>
+    <div class="zoneSmall">Onartu ezin diren piezak</div>
+    <div>Guztira: <span id="discardCount" class="counter">0</span></div>
+  </div>
+
+  <div class="zone storage">
+    <div class="zoneTitle">BILTEGIA</div>
+    <div class="zoneSmall">Pieza baliodunak</div>
+    <div>Guztira: <span id="storageCount" class="counter">0</span></div>
+  </div>
+
+  <div id="piece" class="piece hidden valid">PIEZA</div>
+</div>
+
+<div class="controls">
+  <button id="btnNew" onclick="newPiece()">Pieza berria</button>
+  <button id="btnControl" class="purple" onclick="qualityControl()">Kalitate-kontrola egin</button>
+  <button id="btnWorkshop" class="orange" onclick="goWorkshop()">Tailerrera eraman</button>
+  <button id="btnRepair" class="orange" onclick="tryRepair()">Konpontzen saiatu</button>
+  <button id="btnStorage" class="green" onclick="sendStorage()">Biltegira bidali</button>
+  <button id="btnDiscard" class="red" onclick="sendDiscard()">Baztertzegunera bidali</button>
+  <button class="gray" onclick="resetAll()">Berrabiarazi</button>
+</div>
+
+<div class="legend">
+  <div class="legendBox" style="background:#dbeafe;color:#1e40af;">Hasierako pieza = urdina</div>
+  <div class="legendBox validBox">Pieza baliogarria = berdea</div>
+  <div class="legendBox badBox">Akatsa duen pieza = gorria</div>
+  <div class="legendBox darkBox">Konpon ezin dena = EZIN</div>
+</div>
+</section>
+
+<section class="card">
+<h2>2. Erregistroa</h2>
+<div id="log" class="log">Oraindik ez da prozesurik hasi.</div>
+</section>
+</main>
+
+<aside>
+<section class="card">
+<h2>Argibideak</h2>
+<ol>
+<li>Lehenik, aukeratu <strong>eskuzkoa</strong> edo <strong>automatikoa</strong>.</li>
+<li>Pieza goitik sartzen da eta kalitate-kontrolera jaisten da.</li>
+<li>Kalitate-kontrolean, 2 segundo itxaron ondoren, pieza <strong>berde</strong> bihurtzen bada, balioduna da eta biltegira doa.</li>
+<li>Kalitate-kontrolean, 2 segundo itxaron ondoren, pieza <strong>gorri</strong> bihurtzen bada, akastuna da eta tailerrera doa.</li>
+<li>Tailerrean, prozesu aleatorio baten bidez, pieza konpontzen bada, bertan urdin bihurtzen da, kalitate-kontrolera igotzen da eta berriro sailkatzen da.</li>
+<li>Tailerrean, prozesu aleatorio horretan, ezin bada konpondu, bertan EZIN bihurtzen da eta zuzenean behera doa baztertzegunera.</li>
+<li>Pieza gorria ezin da biltegira joan; pieza BALIOGARRIA ezin da baztertzegunera joan.</li>
+</ol>
+</section>
+
+<section class="card">
+<h2>Pseudokodea</h2>
+<div class="algorithm">HASIERA
+
+modua_aukeratu
+
+pieza_berria_sartu_goitik
+pieza_kalitate_kontrolera_jaitsi
+
+BALDIN pieza_berdea BADA ORDUAN
+    biltegira_jaitsi
+    AMAIERA
+BESTELA
+    pieza_gorria_da
+    tailerrera_eraman
+
+    konpontzen_saiatu
+
+    BALDIN konpondu_da BADA ORDUAN
+        pieza_urdin_bihurtu
+        kalitate_kontrolera_itzuli
+        berriro_sailkatu
+    BESTELA
+        pieza_gorri_ilun_bihurtu
+        baztertzegunera_eraman
+        AMAIERA
+    AMAIERA_BALDIN
+AMAIERA_BALDIN
+
+AMAIERA</div>
+</section>
+
+<section class="card">
+<h2>Oharra</h2>
+<p>
+Modu automatikoan, piezak bere bidea egiten du automatikoki. Modu eskuzkoan, ikasleak botoiak
+sakatu behar ditu prozesuaren urratsak egiteko. Tailerretik aurrera, pieza ez da berriro gora joaten:
+konpontzen bada biltegira jaisten da, eta konpontzen ez bada baztertzegunera jaisten da.
+</p>
+</section>
+</aside>
+</div>
+</div>
+
+<script>
+let currentPiece = null;
+let storageCount = 0;
+let discardCount = 0;
+let repairCount = 0;
+let logText = "";
+let mode = null;
+let busy = false;
+
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+function log(t){
+  logText += t + "\n";
+  document.getElementById("log").textContent = logText;
+}
+
+function clearLog(){
+  logText = "";
+  document.getElementById("log").textContent = "";
+}
+
+function status(t){
+  document.getElementById("status").textContent = t;
+}
+
+function lamp(on){
+  document.getElementById("controlLamp").classList.toggle("on", on);
+}
+
+function setButtonsDisabled(disabled){
+  ["btnNew","btnControl","btnWorkshop","btnRepair","btnStorage","btnDiscard"].forEach(id=>{
+    const b = document.getElementById(id);
+    if(b) b.disabled = disabled;
+  });
+}
+
+function setManualButtons(){
+  const isManual = mode === "manual";
+  ["btnNew","btnControl","btnWorkshop","btnRepair","btnStorage","btnDiscard"].forEach(id=>{
+    const b = document.getElementById(id);
+    if(b) b.disabled = !isManual;
+  });
+}
+
+function setMode(m){
+  mode = m;
+  resetVisualOnly();
+
+  if(m === "manual"){
+    status("Eskuzko modua aukeratu da. Sakatu “Pieza berria”.");
+    logText = "";
+    document.getElementById("log").textContent =
+      "Eskuzko modua: botoi bakoitzak automatikoko urrats bera egiten du.\n" +
+      "Kalitate-kontrolean sailkapena ausazkoa da: urdina → BALIOGARRIA edo AKATSA.\n" +
+      "Tailerrean konponketa ausazkoa da: AKATSA → urdina edo EZIN.";
+    setManualButtons();
+  } else {
+    status("Modu automatikoa aukeratu da. Pieza bere kabuz mugituko da.");
+    logText = "";
+    document.getElementById("log").textContent =
+      "Modu automatikoa: pieza automatikoki joango da dagokion tokira.\n" +
+      "Ausazko erabaki berdinak erabiltzen dira: kontrola eta tailerra.";
+    setButtonsDisabled(true);
+    setTimeout(autoRun, 500);
+  }
+}
+
+function setPiece(type){
+  const p = document.getElementById("piece");
+  p.classList.remove("initial","valid","bad","unrepairable");
+  p.classList.add(type);
+
+  if(type === "initial") p.textContent = "";
+  else if(type === "valid") p.textContent = "BALIOGARRIA";
+  else if(type === "bad") p.textContent = "AKATSA";
+  else if(type === "unrepairable") p.textContent = "EZIN";
+}
+
+function showPiece(){
+  document.getElementById("piece").classList.remove("hidden");
+}
+
+function move(pos){
+  const p = document.getElementById("piece");
+  p.classList.remove("pos-entry","pos-control","pos-workshop","pos-storage","pos-discard");
+  p.classList.add(pos);
+}
+
+function createPiece(){
+  currentPiece = {
+    type: "initial",
+    checked: false,
+    inWorkshop: false
+  };
+
+  setPiece("initial");
+  showPiece();
+  move("pos-entry");
+  lamp(false);
+
+  log("HASIERA");
+  log("Pieza berria goitik sartu da.");
+  log("Hasieran pieza urdina da: oraindik ez dago sailkatuta.");
+  status("Pieza urdina sarreran dago. Kalitate-kontrolera jaitsi behar da.");
+}
+
+function newPiece(){
+  if(mode !== "manual"){
+    status("Lehenik aukeratu eskuzko modua.");
+    return;
+  }
+  clearLog();
+  createPiece();
+}
+
+async function qualityControl(){
+  if(!currentPiece){
+    status("Lehenik pieza berria sortu behar da.");
+    return;
+  }
+
+  if(currentPiece.type !== "initial"){
+    status("Kalitate-kontrola pieza urdinei bakarrik egiten zaie.");
+    return;
+  }
+
+  move("pos-control");
+  lamp(true);
+  currentPiece.checked = true;
+
+  log("Pieza urdina kalitate-kontrolera jaitsi da.");
+  status("Kalitate-kontrola egiten... 2 segundo itxaron.");
+
+  await wait(2000);
+
+  const isValid = Math.random() < 0.5;
+
+  if(isValid){
+    currentPiece.type = "valid";
+    setPiece("valid");
+    log("Ausazko emaitza: pieza BALIOGARRIA bihurtu da.");
+    status("Pieza BALIOGARRIA da. Biltegira bidali behar da.");
+  } else {
+    currentPiece.type = "bad";
+    setPiece("bad");
+    log("Ausazko emaitza: piezak AKATSA du.");
+    status("Piezak AKATSA du. Tailerrera eraman behar da.");
+  }
+}
+
+function goWorkshop(){
+  if(!currentPiece){
+    status("Ez dago piezarik.");
+    return;
+  }
+
+  if(currentPiece.type === "initial"){
+    status("Lehenik kalitate-kontrola egin behar da.");
+    return;
+  }
+
+  if(currentPiece.type === "valid"){
+    status("BALIOGARRIA den pieza ezin da tailerrera eraman; biltegira joan behar da.");
+    return;
+  }
+
+  if(currentPiece.type === "unrepairable"){
+    status("EZIN den pieza ezin da tailerrera itzuli; baztertzegunera joan behar da.");
+    return;
+  }
+
+  move("pos-workshop");
+  currentPiece.inWorkshop = true;
+  log("AKATSA duen pieza tailerrera eraman da.");
+  status("Pieza tailerrean dago. Konpontzen saiatu behar da.");
+}
+
+async function tryRepair(){
+  if(!currentPiece){
+    status("Ez dago piezarik.");
+    return;
+  }
+
+  if(!currentPiece.inWorkshop || currentPiece.type !== "bad"){
+    status("Lehenik AKATSA duen pieza tailerrera eraman behar da.");
+    return;
+  }
+
+  status("Tailerrean konpontzen saiatzen... 2 segundo itxaron.");
+  log("Tailerrean konpontzen saiatzen ari da...");
+  await wait(2000);
+
+  const repaired = Math.random() < 0.6;
+
+  if(repaired){
+    repairCount++;
+    document.getElementById("repairCount").textContent = repairCount;
+
+    currentPiece.type = "initial";
+    currentPiece.checked = false;
+    currentPiece.inWorkshop = false;
+    setPiece("initial");
+
+    log("Ausazko emaitza: pieza konpondu da.");
+    log("Pieza berriro urdin bihurtu da.");
+    status("Pieza konpondu da: urdin bihurtu da eta berriro kalitate-kontrolera joan behar da.");
+
+    await wait(700);
+    move("pos-control");
+    lamp(true);
+    log("Pieza berriro kalitate-kontrolera igo da.");
+
+  } else {
+    currentPiece.type = "unrepairable";
+    currentPiece.inWorkshop = false;
+    setPiece("unrepairable");
+
+    log("Ausazko emaitza: pieza ezin izan da konpondu.");
+    log("Pieza EZIN bihurtu da.");
+    status("Pieza EZIN da. Baztertzegunera bidali behar da.");
+  }
+}
+
+function sendStorage(){
+  if(!currentPiece){
+    status("Ez dago piezarik.");
+    return;
+  }
+
+  if(currentPiece.type !== "valid"){
+    status("ERROREA: biltegira BALIOGARRIA den pieza bakarrik joan daiteke.");
+    return;
+  }
+
+  move("pos-storage");
+  storageCount++;
+  document.getElementById("storageCount").textContent = storageCount;
+
+  log("Pieza biltegira jaitsi da.");
+  log("AMAIERA");
+  status("Pieza biltegian dago.");
+  currentPiece = null;
+}
+
+function sendDiscard(){
+  if(!currentPiece){
+    status("Ez dago piezarik.");
+    return;
+  }
+
+  if(currentPiece.type !== "unrepairable"){
+    status("ERROREA: baztertzegunera EZIN den pieza bakarrik joan daiteke.");
+    return;
+  }
+
+  move("pos-discard");
+  discardCount++;
+  document.getElementById("discardCount").textContent = discardCount;
+
+  log("Pieza baztertzegunera eraman da.");
+  log("AMAIERA");
+  status("Pieza baztertzegunean dago.");
+  currentPiece = null;
+}
+
+async function autoRun(){
+  if(mode !== "auto" || busy) return;
+
+  busy = true;
+  setButtonsDisabled(true);
+  clearLog();
+
+  createPiece();
+  await wait(900);
+
+  let safety = 0;
+
+  while(currentPiece && safety < 8){
+    safety++;
+
+    if(currentPiece.type === "initial"){
+      await qualityControl();
+      await wait(900);
+    }
+
+    if(currentPiece && currentPiece.type === "valid"){
+      sendStorage();
+      break;
+    }
+
+    if(currentPiece && currentPiece.type === "bad"){
+      goWorkshop();
+      await wait(900);
+      await tryRepair();
+      await wait(900);
+    }
+
+    if(currentPiece && currentPiece.type === "unrepairable"){
+      sendDiscard();
+      break;
+    }
+  }
+
+  if(currentPiece){
+    currentPiece.type = "unrepairable";
+    setPiece("unrepairable");
+    sendDiscard();
+  }
+
+  busy = false;
+
+  if(mode === "auto"){
+    status("Prozesua amaitu da. Sakatu berriro “Automatikoa” beste pieza baterako.");
+  }
+}
+
+function resetVisualOnly(){
+  currentPiece = null;
+  lamp(false);
+  document.getElementById("piece").className = "piece hidden initial";
+  document.getElementById("piece").textContent = "";
+}
+
+function resetAll(){
+  currentPiece = null;
+  storageCount = 0;
+  discardCount = 0;
+  repairCount = 0;
+  logText = "";
+  busy = false;
+  mode = null;
+
+  document.getElementById("log").textContent = "Oraindik ez da prozesurik hasi.";
+  document.getElementById("storageCount").textContent = "0";
+  document.getElementById("discardCount").textContent = "0";
+  document.getElementById("repairCount").textContent = "0";
+  document.getElementById("piece").className = "piece hidden initial";
+  document.getElementById("piece").textContent = "";
+
+  lamp(false);
+  status("Aukeratu modua: eskuzkoa edo automatikoa.");
+  setButtonsDisabled(false);
+}
+</script>
+</body>
+</html>
